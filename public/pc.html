@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncDoc — PC</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <style>
+    :root {
+      --bg:#0f0f11;--surface:#17171a;--surface2:#1e1e22;--border:#2a2a30;
+      --accent:#c8f56a;--accent2:#6af5c8;--text:#e8e8ec;--muted:#6b6b7a;
+      --highlight:rgba(200,245,106,0.32);--red:#f56a6a;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+    /* TOP BAR */
+    #topbar{display:flex;align-items:center;justify-content:space-between;padding:0 22px;height:52px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;gap:14px;}
+    .logo{font-family:'Fraunces',serif;font-size:1.2rem;color:var(--accent);}
+    .logo span{color:var(--muted);font-size:0.68rem;font-family:'DM Mono',monospace;margin-left:6px;}
+    #session-box{display:flex;align-items:center;gap:8px;}
+    .code-hint{font-size:0.63rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;}
+    #code-display{font-size:1.3rem;font-weight:500;letter-spacing:.2em;color:var(--accent);background:rgba(200,245,106,.08);border:1px solid rgba(200,245,106,.2);padding:3px 12px;border-radius:6px;cursor:pointer;user-select:all;transition:background .2s;}
+    #code-display:hover{background:rgba(200,245,106,.15);}
+    #status-bar{display:flex;align-items:center;gap:10px;}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);transition:background .3s;}
+    .dot.on-server{background:var(--accent);box-shadow:0 0 8px var(--accent);}
+    .dot.on-mobile{background:var(--accent2);box-shadow:0 0 8px var(--accent2);}
+    .slbl{font-size:0.63rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+
+    /* TOOLBAR */
+    #toolbar{display:flex;align-items:center;gap:7px;padding:7px 22px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;flex-wrap:wrap;}
+    .tbtn{font-family:'DM Mono',monospace;font-size:0.68rem;padding:6px 12px;border-radius:6px;border:1px solid var(--border);cursor:pointer;transition:all .15s;text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;}
+    #btn-load{background:var(--accent);color:#0f0f11;border-color:var(--accent);font-weight:500;}
+    #btn-load:hover{opacity:.85;}
+    .tbtn-g{background:transparent;color:var(--text);}
+    .tbtn-g:hover{background:var(--surface2);}
+    .tbtn-r{background:transparent;color:var(--red);border-color:rgba(245,106,106,.3);}
+    .tbtn-r:hover{background:rgba(245,106,106,.08);}
+    .tbsep{width:1px;height:20px;background:var(--border);margin:0 3px;}
+    #fctr{display:flex;align-items:center;gap:5px;margin-left:auto;}
+    #fctr span{font-size:0.68rem;color:var(--muted);}
+    .fbtn{width:24px;height:24px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:.9rem;display:flex;align-items:center;justify-content:center;}
+    #fval{width:28px;text-align:center;font-size:.72rem;color:var(--text);}
+
+    /* MAIN */
+    #main{display:flex;flex:1;overflow:hidden;}
+
+    /* DOC VIEWER */
+    #doc-viewer{flex:1;overflow-y:auto;padding:44px 72px;scroll-behavior:smooth;}
+    #doc-viewer::-webkit-scrollbar{width:5px;}
+    #doc-viewer::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+    #doc-content{max-width:740px;margin:0 auto;font-family:'Fraunces',serif;font-size:18px;line-height:1.85;color:var(--text);word-break:break-word;}
+    #doc-content img{max-width:100%;border-radius:8px;margin:12px 0;display:block;}
+    #doc-content h1,#doc-content h2,#doc-content h3{font-family:'Fraunces',serif;margin:1em 0 .4em;}
+    #doc-content p{margin-bottom:.75em;}
+    #doc-content table{border-collapse:collapse;width:100%;margin:1em 0;}
+    #doc-content td,#doc-content th{border:1px solid var(--border);padding:7px 11px;}
+    #doc-empty{text-align:center;padding:80px 0;color:var(--muted);}
+    #doc-empty .ei{font-size:3rem;margin-bottom:16px;opacity:.3;}
+    #doc-empty p{font-size:.83rem;line-height:1.8;}
+
+    /* HIGHLIGHT */
+    ::selection{background:var(--highlight);}
+    mark.hl{background:rgba(200,245,106,.28);color:inherit;border-bottom:2px solid var(--accent);border-radius:2px;cursor:pointer;position:relative;}
+    mark.hl:hover{background:rgba(200,245,106,.48);}
+    mark.hl .hl-tip{display:none;position:absolute;bottom:100%;left:0;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:5px 9px;font-size:.7rem;white-space:nowrap;z-index:10;margin-bottom:4px;font-family:'DM Mono',monospace;color:var(--text);}
+    mark.hl:hover .hl-tip{display:block;}
+
+    /* SIDEBAR */
+    #sidebar{width:265px;border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;overflow:hidden;}
+    #stabs{display:flex;border-bottom:1px solid var(--border);}
+    .stab{flex:1;padding:9px 5px;text-align:center;font-size:.58rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;}
+    .stab.active{color:var(--accent);border-bottom-color:var(--accent);}
+    .spanel{display:none;flex:1;flex-direction:column;overflow-y:auto;padding:12px;}
+    .spanel.active{display:flex;}
+    .sp-empty{text-align:center;color:var(--muted);font-size:.7rem;padding:28px 12px;}
+    .text-entry{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-size:.8rem;line-height:1.5;margin-bottom:8px;animation:slideIn .3s ease;}
+    .text-entry .em{font-size:.57rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:3px;}
+    .text-entry.dictated .em{color:var(--accent2);}
+    .text-entry.written .em{color:var(--accent);}
+    .ann-entry{background:var(--surface2);border:1px solid rgba(200,245,106,.2);border-radius:8px;padding:9px 11px;font-size:.76rem;line-height:1.5;margin-bottom:8px;animation:slideIn .3s ease;position:relative;}
+    .ann-quote{color:var(--accent);font-style:italic;margin-bottom:3px;}
+    .ann-note{color:var(--muted);font-size:.68rem;}
+    .ann-del{position:absolute;top:7px;right:7px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:.85rem;}
+    .ann-del:hover{color:var(--red);}
+    .entry-del{position:absolute;top:6px;right:6px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:.8rem;line-height:1;}
+    .entry-del:hover{color:var(--red);}
+    .text-entry{position:relative;padding-right:22px;}
+
+    /* MODAL */
+    #modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center;}
+    #modal-overlay.open{display:flex;}
+    #modal{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:26px;width:520px;max-width:90vw;}
+    #modal h2{font-family:'Fraunces',serif;font-size:1.25rem;color:var(--accent);margin-bottom:18px;}
+    #drop-zone{border:2px dashed var(--border);border-radius:12px;padding:28px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:14px;position:relative;}
+    #drop-zone:hover,#drop-zone.over{border-color:var(--accent);background:rgba(200,245,106,.05);}
+    #drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+    .dz-icon{font-size:1.8rem;margin-bottom:6px;}
+    .dz-lbl{font-size:.78rem;color:var(--muted);}
+    .dz-types{font-size:.62rem;color:var(--muted);margin-top:5px;opacity:.7;}
+    #modal-ta{width:100%;height:130px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Mono',monospace;font-size:.8rem;padding:11px;resize:vertical;outline:none;line-height:1.6;transition:border-color .2s;}
+    #modal-ta:focus{border-color:var(--accent);}
+    .mor{text-align:center;font-size:.65rem;color:var(--muted);margin:9px 0;text-transform:uppercase;letter-spacing:.1em;}
+    #modal-load{display:none;text-align:center;font-size:.75rem;color:var(--muted);padding:10px;}
+    .mactions{display:flex;gap:9px;margin-top:14px;justify-content:flex-end;}
+    .mactions button{font-family:'DM Mono',monospace;font-size:.75rem;padding:9px 18px;border-radius:8px;border:1px solid var(--border);cursor:pointer;transition:all .15s;}
+    #m-cancel{background:transparent;color:var(--muted);}
+    #m-cancel:hover{color:var(--text);}
+    #m-ok{background:var(--accent);color:#0f0f11;border-color:var(--accent);font-weight:500;}
+    #m-ok:hover{opacity:.85;}
+
+    /* NOTIF */
+    #notif{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:9px 20px;font-size:.75rem;transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:200;white-space:nowrap;}
+    #notif.show{transform:translateX(-50%) translateY(0);}
+    @keyframes slideIn{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
+  </style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="logo">SyncDoc <span>PC</span></div>
+  <div id="session-box">
+    <div class="code-hint">Code :</div>
+    <div id="code-display" title="Clic pour copier">------</div>
+  </div>
+  <div id="status-bar">
+    <div class="dot" id="d-srv"></div><span class="slbl" id="l-srv">Serveur</span>
+    <div class="dot" id="d-mob"></div><span class="slbl" id="l-mob">Mobile</span>
+  </div>
+</div>
+
+<div id="toolbar">
+  <button class="tbtn" id="btn-load">+ Charger un fichier</button>
+  <div class="tbsep"></div>
+  <button class="tbtn tbtn-g" id="btn-hl">✨ Surligner sélection</button>
+  <button class="tbtn tbtn-r" id="btn-clr">Effacer annotations</button>
+  <button class="tbtn tbtn-r" id="btn-del-doc">🗑 Supprimer document</button>
+  <div id="fctr">
+    <span>Taille</span>
+    <button class="fbtn" id="fminus">−</button>
+    <div id="fval">18</div>
+    <button class="fbtn" id="fplus">+</button>
+  </div>
+</div>
+
+<div id="main">
+  <div id="doc-viewer">
+    <div id="doc-empty">
+      <div class="ei">📄</div>
+      <p>Aucun document chargé.<br>Cliquez sur <strong>+ Charger un fichier</strong><br><br>Formats supportés :<br><strong>TXT · PDF · DOCX · PNG · JPG</strong></p>
+    </div>
+    <div id="doc-content" style="display:none"></div>
+  </div>
+
+  <div id="sidebar">
+    <div id="stabs">
+      <div class="stab active" data-sp="sp-txt">💬 Texte reçu</div>
+      <div class="stab" data-sp="sp-ann">✏️ Annotations</div>
+    </div>
+    <div id="sp-txt" class="spanel active">
+      <div class="sp-empty">Les textes envoyés depuis le mobile apparaîtront ici.</div>
+    </div>
+    <div id="sp-ann" class="spanel">
+      <div class="sp-empty" id="ann-empty">Aucune annotation pour l'instant.</div>
+    </div>
+  </div>
+</div>
+
+<div id="modal-overlay">
+  <div id="modal">
+    <h2>Charger un document</h2>
+    <div id="drop-zone">
+      <input type="file" id="file-inp" accept=".txt,.pdf,.docx,.doc,.png,.jpg,.jpeg,.gif,.webp" />
+      <div class="dz-icon">📂</div>
+      <div class="dz-lbl" id="dz-lbl">Glissez un fichier ici ou cliquez pour parcourir</div>
+      <div class="dz-types">TXT · PDF · DOCX · PNG · JPG</div>
+    </div>
+    <div class="mor">— ou collez du texte —</div>
+    <textarea id="modal-ta" placeholder="Collez votre texte ici…"></textarea>
+    <div id="modal-load">⏳ Conversion en cours…</div>
+    <div class="mactions">
+      <button id="m-cancel">Annuler</button>
+      <button id="m-ok">Envoyer sur tous les appareils</button>
+    </div>
+  </div>
+</div>
+
+<div id="notif"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const socket=io();
+let sessionCode=null, docHTML='', docText='', annotations=[], fontSize=18;
+let pendingHTML=null, pendingIsHTML=false;
+
+// ── SOCKET ──
+socket.on('connect',()=>{
+  document.getElementById('d-srv').classList.add('on-server');
+  socket.emit('pc:create_session');
+});
+socket.on('disconnect',()=>document.getElementById('d-srv').classList.remove('on-server'));
+socket.on('session:code',({code})=>{
+  sessionCode=code;
+  document.getElementById('code-display').textContent=code;
+  notify('Session créée : '+code);
+});
+socket.on('mobile:connected',()=>{
+  document.getElementById('d-mob').classList.add('on-mobile');
+  document.getElementById('l-mob').textContent='Mobile connecté';
+  notify('📱 Mobile connecté !');
+  if(docHTML) socket.emit('pc:set_document',{code:sessionCode,html:docHTML,text:docText,annotations});
+});
+socket.on('mobile:disconnected',()=>{
+  document.getElementById('d-mob').classList.remove('on-mobile');
+  document.getElementById('l-mob').textContent='Mobile';
+  notify('📱 Mobile déconnecté');
+});
+
+document.getElementById('code-display').addEventListener('click',()=>{
+  if(!sessionCode)return;
+  navigator.clipboard.writeText(sessionCode).then(()=>notify('Code copié !'));
+});
+
+// ── SIDEBAR TABS ──
+document.querySelectorAll('.stab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.stab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.spanel').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.sp).classList.add('active');
+  });
+});
+
+// ── MODAL ──
+document.getElementById('btn-load').addEventListener('click',()=>document.getElementById('modal-overlay').classList.add('open'));
+document.getElementById('m-cancel').addEventListener('click',closeModal);
+document.getElementById('modal-overlay').addEventListener('click',(e)=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
+function closeModal(){
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.getElementById('modal-load').style.display='none';
+}
+
+// ── FILE INPUT ──
+const dz=document.getElementById('drop-zone');
+const fi=document.getElementById('file-inp');
+dz.addEventListener('dragover',(e)=>{e.preventDefault();dz.classList.add('over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',(e)=>{e.preventDefault();dz.classList.remove('over');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+fi.addEventListener('change',()=>{if(fi.files[0])handleFile(fi.files[0]);});
+
+async function handleFile(file){
+  const name=file.name.toLowerCase();
+  document.getElementById('dz-lbl').textContent='⏳ '+file.name;
+  document.getElementById('modal-load').style.display='block';
+  pendingHTML=null; pendingIsHTML=false;
+  try{
+    if(name.endsWith('.txt')){
+      document.getElementById('modal-ta').value=await file.text();
+    } else if(name.endsWith('.pdf')){
+      pendingHTML=await extractPDF(file); pendingIsHTML=true;
+      document.getElementById('modal-ta').value='';
+    } else if(name.endsWith('.docx')||name.endsWith('.doc')){
+      pendingHTML=await extractDOCX(file); pendingIsHTML=true;
+      document.getElementById('modal-ta').value='';
+    } else if(/\.(png|jpg|jpeg|gif|webp)$/.test(name)){
+      pendingHTML=await imgToHTML(file); pendingIsHTML=true;
+      document.getElementById('modal-ta').value='';
+    }
+    document.getElementById('dz-lbl').textContent='✅ '+file.name+' — prêt !';
+  }catch(err){
+    notify('Erreur lecture fichier');
+    document.getElementById('dz-lbl').textContent='❌ Erreur — réessayez';
+    console.error(err);
+  }
+  document.getElementById('modal-load').style.display='none';
+}
+
+async function extractPDF(file){
+  const ab=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:ab}).promise;
+  let html='';
+
+  for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i);
+    const viewport=page.getViewport({scale:1});
+    const content=await page.getTextContent();
+    const items=content.items;
+    if(!items.length)continue;
+
+    // Grouper les items par ligne (même Y approximatif)
+    // transform[5] = Y position sur la page
+    let lines=[];
+    let currentLine=[];
+    let lastY=null;
+    const LINE_THRESHOLD=5; // px de tolérance pour considérer même ligne
+
+    for(const item of items){
+      const y=Math.round(item.transform[5]);
+      if(lastY===null) lastY=y;
+      if(Math.abs(y-lastY)>LINE_THRESHOLD){
+        // Nouvelle ligne
+        if(currentLine.length) lines.push({y:lastY, text:currentLine.join(' ')});
+        currentLine=[item.str.trim()];
+        lastY=y;
+      } else {
+        // Même ligne — ajouter avec espace si besoin
+        if(item.str.trim()) currentLine.push(item.str.trim());
+      }
+    }
+    if(currentLine.length) lines.push({y:lastY, text:currentLine.join(' ')});
+
+    // Trier par Y décroissant (PDF: Y=0 en bas)
+    lines.sort((a,b)=>b.y-a.y);
+
+    // Détecter les grands espaces entre lignes = paragraphe
+    let pageHtml='';
+    let prevY=null;
+    const PARA_THRESHOLD=20;
+    for(const line of lines){
+      if(!line.text.trim())continue;
+      if(prevY!==null && Math.abs(prevY-line.y)>PARA_THRESHOLD){
+        pageHtml+='<br>';
+      }
+      pageHtml+=esc(line.text)+'<br>';
+      prevY=line.y;
+    }
+    if(pageHtml) html+=`<p>${pageHtml}</p><hr style="border:none;border-top:1px solid #2a2a30;margin:24px 0;">`;
+  }
+  return html;
+}
+
+async function extractDOCX(file){
+  const ab=await file.arrayBuffer();
+  const result=await mammoth.convertToHtml({arrayBuffer:ab});
+  return result.value;
+}
+
+async function imgToHTML(file){
+  return new Promise(res=>{
+    const r=new FileReader();
+    r.onload=(e)=>res(`<img src="${e.target.result}" alt="image" />`);
+    r.readAsDataURL(file);
+  });
+}
+
+// ── CONFIRM LOAD ──
+document.getElementById('m-ok').addEventListener('click',()=>{
+  let html='',text='';
+  if(pendingIsHTML && pendingHTML){
+    html=pendingHTML;
+    const tmp=document.createElement('div'); tmp.innerHTML=html;
+    text=tmp.innerText||tmp.textContent;
+  } else {
+    text=document.getElementById('modal-ta').value.trim();
+    if(!text){notify('Aucun contenu à charger');return;}
+    html=text.split('\n').map(l=>l?`<p>${esc(l)}</p>`:'<br>').join('');
+  }
+  if(!html){notify('Aucun contenu');return;}
+  docHTML=html; docText=text; annotations=[];
+  pendingHTML=null; pendingIsHTML=false;
+  renderDoc();
+  socket.emit('pc:set_document',{code:sessionCode,html,text,annotations:[]});
+  closeModal();
+  notify('Document envoyé à tous les appareils');
+  document.getElementById('modal-ta').value='';
+  fi.value='';
+  document.getElementById('dz-lbl').textContent='Glissez un fichier ici ou cliquez pour parcourir';
+});
+
+// ── RENDER ──
+function renderDoc(){
+  const c=document.getElementById('doc-content');
+  const e=document.getElementById('doc-empty');
+  if(!docHTML){c.style.display='none';e.style.display='block';return;}
+  c.style.display='block'; e.style.display='none';
+  c.style.fontSize=fontSize+'px';
+  c.innerHTML=docHTML;
+  annotations.forEach(a=>applyHL(a));
+}
+
+function applyHL(ann){
+  const c=document.getElementById('doc-content');
+  try{
+    const range=getTextRange(c,ann.start,ann.end);
+    if(!range)return;
+    const mark=document.createElement('mark');
+    mark.className='hl'; mark.dataset.id=ann.id;
+    if(ann.note){const tip=document.createElement('span');tip.className='hl-tip';tip.textContent=ann.note;mark.appendChild(tip);}
+    range.surroundContents(mark);
+  }catch(e){}
+}
+
+function getTextRange(root,start,end){
+  let cc=0,sn=null,en=null,so=0,eo=0;
+  function walk(node){
+    if(node.nodeType===Node.TEXT_NODE){
+      const len=node.textContent.length;
+      if(!sn&&cc+len>start){sn=node;so=start-cc;}
+      if(!en&&cc+len>=end){en=node;eo=end-cc;}
+      cc+=len;
+    } else {for(const ch of node.childNodes){walk(ch);if(sn&&en)break;}}
+  }
+  walk(root);
+  if(!sn||!en)return null;
+  const r=document.createRange();
+  r.setStart(sn,so); r.setEnd(en,eo);
+  return r;
+}
+
+function getAbsOff(root,node,offset){
+  const r=document.createRange();
+  r.selectNodeContents(root); r.setEnd(node,offset);
+  return r.toString().length;
+}
+
+// ── HIGHLIGHT PC ──
+document.getElementById('btn-hl').addEventListener('click',()=>doHighlight());
+
+function doHighlight(){
+  const sel=window.getSelection();
+  if(!sel||sel.isCollapsed){notify('Sélectionnez du texte d\'abord');return;}
+  const c=document.getElementById('doc-content');
+  if(!c.contains(sel.anchorNode)){notify('Sélectionnez du texte dans le document');return;}
+  const range=sel.getRangeAt(0);
+  const txt=range.toString();
+  if(!txt.trim())return;
+  const start=getAbsOff(c,range.startContainer,range.startOffset);
+  const end=getAbsOff(c,range.endContainer,range.endOffset);
+  const ann={id:Date.now(),start,end,text:txt,note:''};
+  annotations.push(ann);
+  try{
+    const mark=document.createElement('mark');
+    mark.className='hl'; mark.dataset.id=ann.id;
+    range.surroundContents(mark);
+    sel.removeAllRanges();
+  }catch(e){renderDoc();}
+  addAnnSidebar(ann);
+  socket.emit('mobile:annotate',{code:sessionCode,annotation:ann});
+  notify('Surligné !');
+}
+
+function addAnnSidebar(ann){
+  const sp=document.getElementById('sp-ann');
+  document.getElementById('ann-empty')?.remove();
+  const el=document.createElement('div');
+  el.className='ann-entry'; el.dataset.id=ann.id;
+  el.innerHTML=`<div class="ann-quote">"${esc(ann.text.substring(0,70))}${ann.text.length>70?'…':''}"</div>${ann.note?`<div class="ann-note">📝 ${esc(ann.note)}</div>`:''}<button class="ann-del" title="Supprimer">✕</button>`;
+  el.querySelector('.ann-del').addEventListener('click',()=>{
+    annotations=annotations.filter(a=>a.id!==ann.id);
+    el.remove();
+    renderDoc();
+    socket.emit('annotate:delete',{code:sessionCode,id:ann.id});
+    notify('Annotation supprimée');
+  });
+  sp.prepend(el);
+}
+
+// ── SCROLL FROM MOBILE ──
+socket.on('pc:scroll',({position})=>{
+  const v=document.getElementById('doc-viewer');
+  v.scrollTop=position*(v.scrollHeight-v.clientHeight);
+});
+
+// ── TEXT FROM MOBILE ──
+socket.on('pc:text',({text,mode})=>{
+  const sp=document.getElementById('sp-txt');
+  sp.querySelector('.sp-empty')?.remove();
+  const el=document.createElement('div');
+  el.className=`text-entry ${mode}`;
+  const entryId='entry-'+Date.now();
+  el.dataset.id=entryId;
+  el.innerHTML=`<div class="em">${mode==='dictated'?'🎤 Dicté':'⌨️ Écrit'}</div>${esc(text)}<button class="entry-del" title="Supprimer">✕</button>`;
+  el.querySelector('.entry-del').addEventListener('click',()=>el.remove());
+  sp.prepend(el);
+  document.querySelectorAll('.stab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.spanel').forEach(p=>p.classList.remove('active'));
+  document.querySelector('.stab[data-sp="sp-txt"]').classList.add('active');
+  document.getElementById('sp-txt').classList.add('active');
+});
+
+// ── ANNOTATIONS FROM MOBILE ──
+socket.on('annotation:new',({annotation})=>{
+  annotations.push(annotation);
+  renderDoc();
+  addAnnSidebar(annotation);
+  notify('Annotation depuis mobile');
+});
+socket.on('annotation:deleted',({id})=>{
+  annotations=annotations.filter(a=>a.id!==id);
+  document.querySelector(`.ann-entry[data-id="${id}"]`)?.remove();
+  if(!document.querySelectorAll('.ann-entry').length){
+    document.getElementById('sp-ann').innerHTML='<div class="sp-empty" id="ann-empty">Aucune annotation pour l\'instant.</div>';
+  }
+  renderDoc();
+});
+socket.on('annotations:cleared',()=>{
+  annotations=[];
+  document.getElementById('sp-ann').innerHTML='<div class="sp-empty" id="ann-empty">Aucune annotation pour l\'instant.</div>';
+  renderDoc();
+  notify('Annotations effacées');
+});
+
+document.getElementById('btn-clr').addEventListener('click',()=>{
+  annotations=[];
+  document.getElementById('sp-ann').innerHTML='<div class="sp-empty" id="ann-empty">Aucune annotation pour l\'instant.</div>';
+  renderDoc();
+  socket.emit('mobile:clear_annotations',{code:sessionCode});
+  notify('Annotations effacées');
+});
+
+// ── SUPPRIMER DOCUMENT ──
+document.getElementById('btn-del-doc').addEventListener('click',()=>{
+  if(!docHTML){notify('Aucun document à supprimer');return;}
+  if(!confirm('Supprimer le document ? Cette action efface aussi toutes les annotations.'))return;
+  socket.emit('clear_document',{code:sessionCode});
+});
+socket.on('document:cleared',()=>{
+  docHTML='';docText='';annotations=[];
+  document.getElementById('sp-ann').innerHTML='<div class="sp-empty" id="ann-empty">Aucune annotation pour l\'instant.</div>';
+  renderDoc();
+  notify('Document supprimé');
+});
+
+// ── FONT SIZE ──
+document.getElementById('fplus').addEventListener('click',()=>{fontSize=Math.min(36,fontSize+2);document.getElementById('fval').textContent=fontSize;document.getElementById('doc-content').style.fontSize=fontSize+'px';});
+document.getElementById('fminus').addEventListener('click',()=>{fontSize=Math.max(10,fontSize-2);document.getElementById('fval').textContent=fontSize;document.getElementById('doc-content').style.fontSize=fontSize+'px';});
+
+// ── UTILS ──
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function notify(msg){const el=document.getElementById('notif');el.textContent=msg;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2500);}
+</script>
+</body>
+</html>

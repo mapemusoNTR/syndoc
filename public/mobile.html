@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f0f11" />
+  <title>SyncDoc — Mobile</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:#0f0f11;--surface:#17171a;--surface2:#1e1e22;--border:#2a2a30;
+      --accent:#c8f56a;--accent2:#6af5c8;--text:#e8e8ec;--muted:#6b6b7a;
+      --highlight:rgba(200,245,106,.32);--red:#f56a6a;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+    body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;height:100dvh;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;}
+
+    .screen{display:none;flex-direction:column;height:100%;}
+    .screen.active{display:flex;}
+
+    /* ── SCREEN CONNEXION ── */
+    #sc-connect{align-items:center;justify-content:center;padding:32px 24px;gap:0;}
+    .c-logo{font-family:'Fraunces',serif;font-size:2.2rem;color:var(--accent);margin-bottom:6px;}
+    .c-sub{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;margin-bottom:44px;}
+    .c-card{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:26px 22px;}
+    .c-card label{display:block;font-size:.62rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:9px;}
+    #code-in{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:12px;color:var(--accent);font-family:'DM Mono',monospace;font-size:2rem;font-weight:500;letter-spacing:.25em;text-align:center;padding:14px;text-transform:uppercase;outline:none;transition:border-color .2s,box-shadow .2s;margin-bottom:14px;}
+    #code-in:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(200,245,106,.12);}
+    #btn-conn{width:100%;background:var(--accent);color:#0f0f11;border:none;border-radius:12px;font-family:'DM Mono',monospace;font-weight:500;font-size:.88rem;text-transform:uppercase;letter-spacing:.1em;padding:15px;cursor:pointer;transition:opacity .15s,transform .1s;margin-bottom:10px;}
+    #btn-conn:active{opacity:.8;transform:scale(.98);}
+    #c-err{font-size:.72rem;color:var(--red);text-align:center;min-height:18px;}
+
+    /* ── SCREEN MAIN ── */
+    #sc-main{flex-direction:column;}
+
+    /* HEADER */
+    #m-header{display:flex;align-items:center;justify-content:space-between;padding:13px 18px 10px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;}
+    .h-code{font-size:1.1rem;font-weight:500;letter-spacing:.2em;color:var(--accent);}
+    .h-status{font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+    #btn-disc{background:transparent;border:1px solid rgba(245,106,106,.3);color:var(--red);font-family:'DM Mono',monospace;font-size:.62rem;text-transform:uppercase;letter-spacing:.07em;padding:5px 10px;border-radius:6px;cursor:pointer;}
+
+    /* TABS */
+    #tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;}
+    .tab{flex:1;padding:11px 4px;text-align:center;font-size:.58rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;user-select:none;}
+    .tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+    .ti{font-size:.95rem;display:block;margin-bottom:1px;}
+
+    /* PANELS */
+    .panel{display:none;flex:1;flex-direction:column;overflow:hidden;}
+    .panel.active{display:flex;}
+
+    /* ══ PANEL : DOCUMENT ══ */
+    #p-doc{flex-direction:column;}
+
+    /* SCROLL INDICATOR BAR */
+    #scroll-bar{
+      display:flex;align-items:center;gap:10px;
+      padding:8px 16px;border-bottom:1px solid var(--border);
+      background:var(--surface2);flex-shrink:0;
+    }
+    #scroll-bar span{font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;white-space:nowrap;}
+    #scroll-slider{flex:1;-webkit-appearance:none;height:4px;background:var(--border);border-radius:2px;outline:none;}
+    #scroll-slider::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 2px 8px rgba(200,245,106,.4);}
+    #scroll-pct{font-size:.75rem;color:var(--accent);font-weight:500;min-width:36px;text-align:right;}
+
+    .scroll-jumps{display:flex;gap:8px;padding:8px 16px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;}
+    .jbtn{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'DM Mono',monospace;font-size:.65rem;text-transform:uppercase;letter-spacing:.07em;padding:8px;border-radius:8px;cursor:pointer;text-align:center;user-select:none;transition:background .1s;}
+    .jbtn:active{background:var(--border);}
+
+    /* DOC content on mobile */
+    #m-doc-viewer{flex:1;overflow-y:auto;padding:20px 18px;}
+    #m-doc-viewer::-webkit-scrollbar{width:4px;}
+    #m-doc-viewer::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+    #m-doc-content{font-family:'Fraunces',serif;font-size:16px;line-height:1.8;color:var(--text);word-break:break-word;}
+    #m-doc-content img{max-width:100%;border-radius:8px;margin:10px 0;display:block;}
+    #m-doc-content h1,#m-doc-content h2,#m-doc-content h3{font-family:'Fraunces',serif;margin:.8em 0 .3em;}
+    #m-doc-content p{margin-bottom:.7em;}
+    #m-doc-content table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.85em;}
+    #m-doc-content td,#m-doc-content th{border:1px solid var(--border);padding:6px 8px;}
+    mark.hl{background:rgba(200,245,106,.28);color:inherit;border-bottom:2px solid var(--accent);border-radius:2px;}
+    #m-doc-empty{text-align:center;padding:40px 16px;color:var(--muted);font-size:.78rem;line-height:1.8;}
+    #btn-refresh-doc{background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'DM Mono',monospace;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;padding:6px 12px;border-radius:6px;cursor:pointer;margin-top:10px;}
+    #btn-refresh-doc:active{background:var(--surface2);}
+    #m-doc-empty .ei{font-size:2rem;margin-bottom:10px;opacity:.3;}
+
+    /* ══ PANEL : TEXTE ══ */
+    #p-text{padding:16px;gap:12px;}
+    .mode-toggle{display:flex;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:3px;flex-shrink:0;}
+    .mbtn{flex:1;padding:9px;text-align:center;font-size:.65rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);cursor:pointer;border-radius:7px;transition:all .2s;}
+    .mbtn.active{background:var(--accent);color:#0f0f11;font-weight:500;}
+    #write-zone{flex:1;display:flex;flex-direction:column;gap:10px;}
+    #dict-zone{flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:10px;}
+    #text-in{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'DM Mono',monospace;font-size:.95rem;padding:14px;resize:none;outline:none;line-height:1.6;transition:border-color .2s;min-height:120px;}
+    #text-in:focus{border-color:var(--accent);}
+    .send-btn{background:var(--accent);color:#0f0f11;border:none;border-radius:12px;font-family:'DM Mono',monospace;font-weight:500;font-size:.82rem;text-transform:uppercase;letter-spacing:.1em;padding:14px;cursor:pointer;flex-shrink:0;transition:opacity .15s,transform .1s;}
+    .send-btn:active{opacity:.8;transform:scale(.98);}
+    .send-btn2{background:var(--accent2);}
+    #dict-result{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;font-size:.9rem;line-height:1.5;color:var(--text);min-height:90px;}
+    #btn-dict{width:88px;height:88px;border-radius:50%;border:3px solid var(--accent2);background:rgba(106,245,200,.08);color:var(--accent2);font-size:2.2rem;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;}
+    #btn-dict.rec{background:rgba(245,106,106,.15);border-color:var(--red);color:var(--red);animation:pulse 1s infinite;}
+    #dict-status{font-size:.72rem;color:var(--muted);text-align:center;}
+
+    /* ══ PANEL : ANNOTATIONS ══ */
+    #p-ann{padding:16px;gap:12px;overflow-y:auto;}
+    .ann-help{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;font-size:.75rem;line-height:1.6;color:var(--muted);flex-shrink:0;}
+    .ann-help strong{color:var(--text);}
+    #m-doc-sel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;font-family:'Fraunces',serif;font-size:.88rem;line-height:1.7;color:var(--text);max-height:180px;overflow-y:auto;user-select:text;-webkit-user-select:text;flex-shrink:0;}
+    #m-doc-sel.no-doc{color:var(--muted);font-family:'DM Mono',monospace;font-size:.72rem;text-align:center;padding:28px 14px;}
+    #ann-note{background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'DM Mono',monospace;font-size:.83rem;padding:11px 13px;outline:none;transition:border-color .2s;flex-shrink:0;}
+    #ann-note:focus{border-color:var(--accent);}
+    .ann-btns{display:flex;gap:9px;flex-shrink:0;}
+    #btn-ann{flex:2;background:var(--accent);color:#0f0f11;border:none;border-radius:10px;font-family:'DM Mono',monospace;font-weight:500;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;padding:13px;cursor:pointer;transition:opacity .15s;}
+    #btn-ann:active{opacity:.8;}
+    #btn-clr-ann{flex:1;background:transparent;border:1px solid rgba(245,106,106,.3);color:var(--red);border-radius:10px;font-family:'DM Mono',monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;padding:13px;cursor:pointer;}
+
+    /* NOTIF */
+    #m-notif{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:9px 18px;font-size:.72rem;transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:200;white-space:nowrap;}
+    #m-notif.show{transform:translateX(-50%) translateY(0);}
+
+    @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,106,106,.4)}50%{box-shadow:0 0 0 14px rgba(245,106,106,0)}}
+    /* Annotation list mobile */
+    #ann-list{width:100%;display:flex;flex-direction:column;gap:8px;flex-shrink:0;max-height:160px;overflow-y:auto;}
+    .m-ann-entry{background:var(--surface);border:1px solid rgba(200,245,106,.2);border-radius:10px;padding:9px 36px 9px 11px;font-size:.75rem;line-height:1.5;position:relative;color:var(--accent);font-style:italic;}
+    .m-ann-del{position:absolute;top:50%;right:8px;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;font-size:.9rem;line-height:1;padding:4px;}
+    .m-ann-del:active{color:var(--red);}
+    #btn-del-doc{width:100%;background:transparent;border:1px solid rgba(245,106,106,.3);color:var(--red);border-radius:10px;font-family:'DM Mono',monospace;font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;padding:11px;cursor:pointer;flex-shrink:0;}
+    .ann-empty-m{font-size:.7rem;color:var(--muted);text-align:center;padding:10px;}
+  </style>
+</head>
+<body>
+
+<!-- ══ CONNEXION ══ -->
+<div id="sc-connect" class="screen active">
+  <div class="c-logo">SyncDoc</div>
+  <div class="c-sub">Téléprompter collaboratif</div>
+  <div class="c-card">
+    <label for="code-in">Code de session (affiché sur le PC)</label>
+    <input id="code-in" type="text" maxlength="6" placeholder="X32IRE" autocomplete="off" autocorrect="off" spellcheck="false" />
+    <button id="btn-conn">Se connecter</button>
+    <div id="c-err"></div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<div id="sc-main" class="screen">
+
+  <div id="m-header">
+    <div>
+      <div class="h-code" id="h-code">------</div>
+      <div class="h-status">Connecté au PC</div>
+    </div>
+    <button id="btn-disc">Quitter</button>
+  </div>
+
+  <div id="tabs">
+    <div class="tab active" data-panel="p-doc"><span class="ti">📄</span>Document</div>
+    <div class="tab" data-panel="p-text"><span class="ti">💬</span>Texte</div>
+    <div class="tab" data-panel="p-ann"><span class="ti">✏️</span>Annoter</div>
+  </div>
+
+  <!-- PANEL DOC -->
+  <div id="p-doc" class="panel active">
+    <div id="scroll-bar">
+      <span>Scroll PC</span>
+      <input type="range" id="scroll-slider" min="0" max="100" value="0" />
+      <span id="scroll-pct">0%</span>
+      <button id="btn-sync" title="Resynchroniser le document" style="background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'DM Mono',monospace;font-size:.6rem;padding:4px 8px;border-radius:5px;cursor:pointer;white-space:nowrap;">↻ Sync</button>
+    </div>
+    <div class="scroll-jumps">
+      <div class="jbtn" id="j-top">⬆️ Début</div>
+      <div class="jbtn" id="j-mid">⏸ Milieu</div>
+      <div class="jbtn" id="j-bot">⬇️ Fin</div>
+    </div>
+    <div id="m-doc-viewer">
+      <div id="m-doc-empty">
+        <div class="ei">📄</div>
+        Aucun document chargé.<br>Chargez un fichier depuis le PC.<br>
+        <button id="btn-refresh-doc">↻ Actualiser</button>
+      </div>
+      <div id="m-doc-content" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- PANEL TEXTE -->
+  <div id="p-text" class="panel">
+    <div class="mode-toggle">
+      <div class="mbtn active" data-mode="written">⌨️ Écrire</div>
+      <div class="mbtn" data-mode="dictated">🎤 Dicter</div>
+    </div>
+    <div id="write-zone">
+      <textarea id="text-in" placeholder="Écrivez votre texte ici…"></textarea>
+      <button class="send-btn" id="btn-send">Envoyer au PC →</button>
+    </div>
+    <div id="dict-zone">
+      <div id="dict-result">Le texte dicté apparaîtra ici…</div>
+      <button id="btn-dict">🎤</button>
+      <div id="dict-status">Appuyez pour commencer</div>
+      <button class="send-btn send-btn2" id="btn-send-dict">Envoyer au PC →</button>
+    </div>
+  </div>
+
+  <!-- PANEL ANNOTATION -->
+  <div id="p-ann" class="panel">
+    <button id="btn-del-doc">🗑 Supprimer le document</button>
+    <div id="ann-list"><div class="ann-empty-m">Aucune annotation pour l'instant.</div></div>
+    <div class="ann-help">
+      <strong>Comment annoter :</strong><br>
+      1. Sélectionnez du texte ci-dessous<br>
+      2. Ajoutez une note optionnelle<br>
+      3. Appuyez sur <strong>Surligner</strong>
+    </div>
+    <div id="m-doc-sel" class="no-doc">Aucun document chargé depuis le PC.</div>
+    <input id="ann-note" type="text" placeholder="Note (optionnel)…" />
+    <div class="ann-btns">
+      <button id="btn-ann">✨ Surligner la sélection</button>
+      <button id="btn-clr-ann">Tout effacer</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="m-notif"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket=io();
+let sessionCode=null, docHTML='', docText='', annotations=[];
+let recognition=null, isRec=false, dictText='';
+
+// ── CONNEXION ──
+document.getElementById('btn-conn').addEventListener('click',connect);
+document.getElementById('code-in').addEventListener('keydown',(e)=>{if(e.key==='Enter')connect();});
+
+function connect(){
+  const code=document.getElementById('code-in').value.trim().toUpperCase();
+  if(code.length<3){showErr('Entrez le code affiché sur le PC.');return;}
+  showErr('');
+  socket.emit('mobile:join',{code});
+}
+
+socket.on('session:error',({message})=>showErr(message));
+
+socket.on('session:joined',({code,html,text,annotations:anns})=>{
+  sessionCode=code;
+  document.getElementById('h-code').textContent=code;
+  docHTML=html||''; docText=text||''; annotations=anns||[];
+  renderMobileDoc();
+  refreshAnnList();
+  showScreen('sc-main');
+  notify('Connecté au PC !');
+});
+
+socket.on('session:ended',()=>{notify('Session terminée');setTimeout(()=>showScreen('sc-connect'),1500);});
+
+socket.on('document:update',({html,text,annotations:anns})=>{
+  docHTML=html; docText=text; annotations=anns||[];
+  renderMobileDoc(); refreshAnnList();
+  notify('Nouveau document reçu !');
+});
+
+document.getElementById('btn-disc').addEventListener('click',()=>{
+  socket.disconnect();
+  showScreen('sc-connect');
+});
+
+// ── TABS ──
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.panel).classList.add('active');
+  });
+});
+
+// ══ PANEL DOC — SCROLL ══
+const slider=document.getElementById('scroll-slider');
+slider.addEventListener('input',()=>{
+  const pos=slider.value/100;
+  document.getElementById('scroll-pct').textContent=slider.value+'%';
+  socket.emit('mobile:scroll',{code:sessionCode,position:pos});
+});
+
+// Sync scroll quand on fait défiler le document avec le doigt
+let scrollTimeout=null;
+document.getElementById('m-doc-viewer').addEventListener('scroll',()=>{
+  const viewer=document.getElementById('m-doc-viewer');
+  const max=viewer.scrollHeight-viewer.clientHeight;
+  if(max<=0)return;
+  const pos=viewer.scrollTop/max;
+  const pct=Math.round(pos*100);
+  // Mettre à jour le slider sans déclencher son event
+  slider.value=pct;
+  document.getElementById('scroll-pct').textContent=pct+'%';
+  // Envoyer au PC avec un léger throttle pour ne pas spammer
+  clearTimeout(scrollTimeout);
+  scrollTimeout=setTimeout(()=>{
+    socket.emit('mobile:scroll',{code:sessionCode,position:pos});
+  },30);
+});
+
+document.getElementById('j-top').addEventListener('click',()=>setScroll(0));
+document.getElementById('j-mid').addEventListener('click',()=>setScroll(50));
+document.getElementById('j-bot').addEventListener('click',()=>setScroll(100));
+
+function setScroll(val){
+  slider.value=val;
+  document.getElementById('scroll-pct').textContent=val+'%';
+  socket.emit('mobile:scroll',{code:sessionCode,position:val/100});
+}
+
+// ── RENDER MOBILE DOC ──
+function renderMobileDoc(){
+  const c=document.getElementById('m-doc-content');
+  const e=document.getElementById('m-doc-empty');
+  const sel=document.getElementById('m-doc-sel');
+
+  if(!docHTML){
+    c.style.display='none'; e.style.display='block';
+    sel.className='no-doc'; sel.textContent='Aucun document chargé depuis le PC.';
+    return;
+  }
+  c.style.display='block'; e.style.display='none';
+  c.innerHTML=docHTML;
+  // Appliquer annotations
+  annotations.forEach(a=>applyMobileHL(a,c));
+
+  // Pour le panel annotation : texte brut sélectionnable
+  sel.className=''; sel.textContent=docText||'';
+}
+
+function applyMobileHL(ann,root){
+  try{
+    const range=getTextRange(root,ann.start,ann.end);
+    if(!range)return;
+    const mark=document.createElement('mark');
+    mark.className='hl'; mark.dataset.id=ann.id;
+    range.surroundContents(mark);
+  }catch(e){}
+}
+
+function getTextRange(root,start,end){
+  let cc=0,sn=null,en=null,so=0,eo=0;
+  function walk(node){
+    if(node.nodeType===Node.TEXT_NODE){
+      const len=node.textContent.length;
+      if(!sn&&cc+len>start){sn=node;so=start-cc;}
+      if(!en&&cc+len>=end){en=node;eo=end-cc;}
+      cc+=len;
+    }else{for(const ch of node.childNodes){walk(ch);if(sn&&en)break;}}
+  }
+  walk(root);
+  if(!sn||!en)return null;
+  const r=document.createRange();
+  r.setStart(sn,so);r.setEnd(en,eo);
+  return r;
+}
+
+// Sync annotation depuis PC
+socket.on('annotation:new',({annotation})=>{
+  annotations.push(annotation);
+  renderMobileDoc();
+  refreshAnnList();
+});
+socket.on('annotations:cleared',()=>{annotations=[];renderMobileDoc();refreshAnnList();notify('Annotations effacées');});
+
+// ══ PANEL TEXTE ══
+document.querySelectorAll('.mbtn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.mbtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    if(btn.dataset.mode==='written'){
+      document.getElementById('write-zone').style.display='flex';
+      document.getElementById('dict-zone').style.display='none';
+    }else{
+      document.getElementById('write-zone').style.display='none';
+      document.getElementById('dict-zone').style.display='flex';
+    }
+  });
+});
+
+document.getElementById('btn-send').addEventListener('click',()=>{
+  const text=document.getElementById('text-in').value.trim();
+  if(!text)return;
+  socket.emit('mobile:text',{code:sessionCode,text,mode:'written'});
+  document.getElementById('text-in').value='';
+  notify('Texte envoyé !');
+});
+
+// Dictée
+document.getElementById('btn-dict').addEventListener('click',toggleDict);
+function toggleDict(){
+  if(!('webkitSpeechRecognition' in window||'SpeechRecognition' in window)){notify('Dictée non supportée');return;}
+  if(isRec){recognition.stop();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  recognition=new SR();
+  recognition.lang='fr-FR'; recognition.continuous=true; recognition.interimResults=true;
+  recognition.onresult=(e)=>{
+    let interim='',final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)final+=e.results[i][0].transcript;
+      else interim+=e.results[i][0].transcript;
+    }
+    if(final)dictText+=final+' ';
+    document.getElementById('dict-result').textContent=dictText+interim;
+  };
+  recognition.onstart=()=>{
+    isRec=true;
+    document.getElementById('btn-dict').classList.add('rec');
+    document.getElementById('btn-dict').textContent='⏹';
+    document.getElementById('dict-status').textContent='Dictée en cours…';
+  };
+  recognition.onend=()=>{
+    isRec=false;
+    document.getElementById('btn-dict').classList.remove('rec');
+    document.getElementById('btn-dict').textContent='🎤';
+    document.getElementById('dict-status').textContent='Appuyez pour recommencer';
+  };
+  recognition.start();
+}
+
+document.getElementById('btn-send-dict').addEventListener('click',()=>{
+  const text=(dictText||document.getElementById('dict-result').textContent).trim();
+  if(!text||text==='Le texte dicté apparaîtra ici…')return;
+  socket.emit('mobile:text',{code:sessionCode,text,mode:'dictated'});
+  dictText='';
+  document.getElementById('dict-result').textContent='Le texte dicté apparaîtra ici…';
+  notify('Dictée envoyée !');
+});
+
+// ══ PANEL ANNOTATION ══
+document.getElementById('btn-ann').addEventListener('click',()=>{
+  const sel=window.getSelection();
+  if(!sel||sel.rangeCount===0||sel.isCollapsed){notify('Sélectionnez du texte d\'abord');return;}
+  const range=sel.getRangeAt(0);
+  const docSel=document.getElementById('m-doc-sel');
+  if(!docSel.contains(range.commonAncestorContainer)){notify('Sélectionnez dans le document');return;}
+  const start=getAbsOff(docSel,range.startContainer,range.startOffset);
+  const end=getAbsOff(docSel,range.endContainer,range.endOffset);
+  const note=document.getElementById('ann-note').value.trim();
+  const ann={id:Date.now(),start,end,text:range.toString(),note};
+  socket.emit('mobile:annotate',{code:sessionCode,annotation:ann});
+  sel.removeAllRanges();
+  document.getElementById('ann-note').value='';
+  notify('Surligné sur le PC !');
+  // local preview (server will confirm via annotation:new)
+  refreshAnnList();
+});
+
+document.getElementById('btn-clr-ann').addEventListener('click',()=>{
+  socket.emit('mobile:clear_annotations',{code:sessionCode});
+});
+
+function getAbsOff(root,node,offset){
+  const r=document.createRange();
+  r.selectNodeContents(root);r.setEnd(node,offset);
+  return r.toString().length;
+}
+
+// ── GESTION LISTE ANNOTATIONS MOBILE ──
+function refreshAnnList(){
+  const list=document.getElementById('ann-list');
+  list.innerHTML='';
+  if(!annotations.length){list.innerHTML='<div class="ann-empty-m">Aucune annotation pour l\'instant.</div>';return;}
+  annotations.forEach(ann=>{
+    const el=document.createElement('div');
+    el.className='m-ann-entry'; el.dataset.id=ann.id;
+    el.innerHTML=`"${ann.text.substring(0,60)}${ann.text.length>60?'…':''}"<button class="m-ann-del" title="Supprimer">✕</button>`;
+    el.querySelector('.m-ann-del').addEventListener('click',()=>{
+      socket.emit('annotate:delete',{code:sessionCode,id:ann.id});
+    });
+    list.appendChild(el);
+  });
+}
+
+socket.on('annotation:deleted',({id})=>{
+  annotations=annotations.filter(a=>a.id!==id);
+  renderMobileDoc();
+  refreshAnnList();
+  notify('Annotation supprimée');
+});
+
+// ── SUPPRIMER DOCUMENT ──
+document.getElementById('btn-del-doc').addEventListener('click',()=>{
+  if(!docHTML){notify('Aucun document à supprimer');return;}
+  socket.emit('clear_document',{code:sessionCode});
+});
+socket.on('document:cleared',()=>{
+  docHTML='';docText='';annotations=[];
+  renderMobileDoc();
+  refreshAnnList();
+  notify('Document supprimé');
+});
+
+// ── SYNC / RAFRAÎCHIR DOC ──
+function requestDoc(){
+  if(!sessionCode)return;
+  socket.emit('mobile:request_doc',{code:sessionCode});
+  notify('Synchronisation…');
+}
+document.getElementById('btn-refresh-doc')?.addEventListener('click', requestDoc);
+document.getElementById('btn-sync')?.addEventListener('click', requestDoc);
+
+// ── UTILS ──
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function showErr(msg){document.getElementById('c-err').textContent=msg;}
+function notify(msg){const el=document.getElementById('m-notif');el.textContent=msg;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2000);}
+</script>
+</body>
+</html>
